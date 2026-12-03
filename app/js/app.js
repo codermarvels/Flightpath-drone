@@ -425,4 +425,68 @@
     $('usbCancel').onclick = function () { U.cancel(); };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('usbModal').hidden) closeModal(); });
   }
+  // ---------------------------------------------------------------- desktop: photos & videos import
+  var MD = window.fpDesktop && window.fpDesktop.media;
+  if (MD) initMedia();
+
+  function initMedia() {
+    var vols = [], sel = null, dest = '', busy = false;
+    $('btnMedia').hidden = false;
+    function st(msg, cls) { var s = $('mediaStatus'); s.textContent = msg; s.className = 'usb-status' + (cls ? ' ' + cls : ''); }
+    function size(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(0) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function errText(e) { return String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+
+    function open() {
+      $('mediaModal').hidden = false;
+      ['mediaList', 'mediaDestRow', 'mediaProgress', 'mediaActions', 'mediaReveal'].forEach(function (id) { $(id).hidden = true; });
+      $('mediaGo').hidden = false; $('mediaGo').disabled = false;
+      st('Looking for SD cards and cameras…');
+      MD.scan().then(function (v) {
+        vols = v;
+        if (!vols.length) { st('No photos or videos found. Insert the camera SD card (or connect the camera), then try again.', 'error'); addRetry(); return; }
+        st(vols.length === 1 ? 'Found 1 card with photos/videos.' : 'Found ' + vols.length + ' cards with photos/videos. Choose one.', 'ok');
+        $('mediaList').innerHTML = '<table><thead><tr><th></th><th>Card</th><th>Photos</th><th>Videos</th><th>Size</th></tr></thead><tbody>' +
+          vols.map(function (v, i) {
+            return '<tr data-i="' + i + '"><td><input type="radio" name="mvol" value="' + i + '"' + (i === 0 ? ' checked' : '') + '></td><td>' +
+              v.name.replace(/</g, '&lt;') + (v.last ? '<div class="muted small">latest ' + new Date(v.last).toLocaleDateString() + '</div>' : '') + '</td><td>' + v.photos + '</td><td>' + v.videos + '</td><td>' + size(v.bytes) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+        Array.prototype.forEach.call($('mediaList').querySelectorAll('input[name=mvol]'), function (r) { r.onchange = function () { pick(+r.value); }; });
+        $('mediaList').hidden = false; $('mediaDestRow').hidden = false; $('mediaActions').hidden = false;
+        pick(0);
+      }).catch(function (e) { st(errText(e), 'error'); addRetry(); });
+    }
+    function addRetry() { var b = document.createElement('button'); b.textContent = 'Try again'; b.style.marginLeft = '8px'; b.onclick = open; $('mediaStatus').appendChild(b); }
+    function pick(i) {
+      sel = vols[i]; dest = sel.defaultDest; $('mediaDest').textContent = dest;
+      $('mediaGo').textContent = 'Import all ' + sel.count + ' files (' + size(sel.bytes) + ')';
+    }
+
+    $('mediaChange').onclick = function () { MD.chooseDest(dest).then(function (d) { if (d) { dest = d; $('mediaDest').textContent = d; } }); };
+    $('mediaGo').onclick = function () {
+      if (!sel || busy) return;
+      busy = true;
+      $('mediaGo').disabled = true; $('mediaChange').disabled = true; $('mediaList').hidden = true;
+      $('mediaProgress').hidden = false; $('mediaBar').style.width = '0'; $('mediaPText').textContent = 'Starting…';
+      st('Copying from ' + sel.name + '…');
+      var t0 = Date.now();
+      MD.import(sel.path, dest).then(function (r) {
+        busy = false; $('mediaChange').disabled = false;
+        $('mediaProgress').hidden = true; $('mediaGo').hidden = true; $('mediaReveal').hidden = false;
+        var msg = (r.cancelled ? 'Stopped. ' : 'Done. ') + r.copied + ' copied' + (r.skipped ? ', ' + r.skipped + ' already imported (skipped)' : '') +
+          (r.failed.length ? ', ' + r.failed.length + ' failed (' + r.failed.slice(0, 3).map(function (f) { return f.file; }).join(', ') + (r.failed.length > 3 ? '…' : '') + ')' : '') +
+          ' · ' + Math.round((Date.now() - t0) / 1000) + ' s';
+        st(msg, r.failed.length || r.cancelled ? 'error' : 'ok');
+      }).catch(function (e) { busy = false; $('mediaChange').disabled = false; $('mediaGo').disabled = false; st(errText(e), 'error'); });
+    };
+    MD.onProgress(function (p) {
+      $('mediaBar').style.width = (p.total ? p.bytes / p.total * 100 : 0).toFixed(1) + '%';
+      $('mediaPText').textContent = p.index + ' of ' + p.count + ' files done · ' + size(p.bytes) + ' of ' + size(p.total) + ' · ' + p.file;
+    });
+    $('mediaReveal').onclick = function () { MD.reveal(dest); };
+    $('mediaCancel').onclick = function () { MD.cancel(); };
+    function close() { if (busy) { if (!confirm('Stop copying?')) return; MD.cancel(); } $('mediaModal').hidden = true; }
+    $('mediaClose').onclick = close;
+    $('btnMedia').onclick = open;
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('mediaModal').hidden) close(); });
+  }
 })();

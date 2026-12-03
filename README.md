@@ -16,6 +16,12 @@ Designed by Marvels87.
   It uses the standard MAVLink log-download protocol (the same as Mission
   Planner / QGroundControl). A copy of each download is saved to
   `Documents/Flight Logs` so it doesn't need downloading again.
+- **Import photos & videos** (desktop app): one button copies every photo
+  and video from a camera SD card (or a camera that shows up as a drive) to
+  `Documents/Flight Media/<date>_<card>`, keeping the card's folders.
+  Already-imported files are skipped and nothing on the card is deleted.
+  (On most ArduPilot drones the photos are on the camera's card, not the
+  flight controller's.)
 - **Formats**: ArduPilot DataFlash logs (`.bin`, from the SD card) and
   MAVLink telemetry logs (`.tlog`, from Mission Planner / QGroundControl).
 - **Map**: Esri World Imagery satellite map (free, no API key), with optional
@@ -37,7 +43,7 @@ Designed by Marvels87.
 **Quickest (any browser):** open `app/index.html` in Chrome, Edge or Safari.
 No install is needed. Click **Try sample flight** to see a demo.
 
-**Desktop app (adds USB download from the drone, SD card auto-detection and
+**Desktop app (adds photo/video import, USB download from the drone, SD card auto-detection and
 native save dialogs):**
 
 ```bash
@@ -62,11 +68,13 @@ npm run dist:win   # → dist/*.exe
 | `app/js/geo.js` | Lat/long → UTM → MGRS (10-figure), DMS, distances |
 | `app/js/exporters.js` | CSV, GPX, KML, KMZ, PDF |
 | `electron/main.js` | Desktop shell, SD card watcher, USB download wiring |
+| `electron/media-import.js` | Finds and copies photos/videos from SD cards |
 | `electron/mavlink-logs.js` | MAVLink log download over USB serial (with gap recovery) |
 | `tools/make_sample_logs.py` | Generates a synthetic ArduCopter flight (`.bin` + `.tlog`) |
 | `tests/test_parsers.js` | Cross-checks the parsers against `pymavlink` |
 | `tests/mock_vehicle.py` | Simulated ArduPilot flight controller on a virtual serial port (pymavlink) |
 | `tests/test_usb_download.js` | USB download test against the simulated flight controller |
+| `tests/test_media_import.js` | Photo/video import test with a fake camera card |
 | `tests/mgrs_ref.py` | Reference MGRS values from the Python `mgrs` library |
 
 ## Tests

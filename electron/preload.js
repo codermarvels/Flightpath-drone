@@ -5,6 +5,14 @@ contextBridge.exposeInMainWorld('fpDesktop', {
   readLog: (p) => ipcRenderer.invoke('read-log', p),
   openLogDialog: () => ipcRenderer.invoke('open-log-dialog'),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
+  media: {
+    scan: () => ipcRenderer.invoke('media-scan'),
+    chooseDest: (current) => ipcRenderer.invoke('media-choose-dest', current),
+    import: (vol, dest) => ipcRenderer.invoke('media-import', vol, dest),
+    cancel: () => ipcRenderer.invoke('media-cancel'),
+    reveal: (dir) => ipcRenderer.invoke('media-reveal', dir),
+    onProgress: (cb) => ipcRenderer.on('media-progress', (_e, p) => cb(p)),
+  },
   usb: {
     available: () => ipcRenderer.invoke('usb-available'),
     connect: () => ipcRenderer.invoke('usb-connect'),

@@ -14,6 +14,7 @@
     <span>Flight Path Analyser</span>
   </div>
   <div class="actions">
+    <button id="btnMedia" hidden title="Copy all photos and videos from an SD card or camera to this laptop">Import photos &amp; videos…</button>
     <button id="btnUsb" hidden title="Download logs from a drone plugged in by USB">Download from drone…</button>
     <button id="btnOpen" class="primary">Open flight log…</button>
     <input id="fileInput" type="file" accept=".bin,.BIN,.tlog,.TLOG" hidden>
@@ -91,6 +92,30 @@
       <div class="prow"><span id="usbPText"></span><button id="usbCancel">Cancel</button></div>
     </div>
     <p class="muted small">Connect the drone's flight controller with a USB cable and power it on. Logs can't be downloaded while the drone is armed. Close QGroundControl / Mission Planner first, as only one program can use the USB port.</p>
+  </div>
+</div>
+
+<div id="mediaModal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="mediaTitle">
+    <div class="modal-head">
+      <h2 id="mediaTitle">Import photos &amp; videos</h2>
+      <button id="mediaClose" class="icon" title="Close">✕</button>
+    </div>
+    <div id="mediaStatus" class="usb-status">Looking for SD cards…</div>
+    <div id="mediaList" class="usb-list" hidden></div>
+    <div id="mediaDestRow" class="dest-row" hidden>
+      <div><div class="muted small">Save to</div><code id="mediaDest"></code></div>
+      <button id="mediaChange">Change…</button>
+    </div>
+    <div id="mediaProgress" class="usb-progress" hidden>
+      <div class="pbar"><div id="mediaBar"></div></div>
+      <div class="prow"><span id="mediaPText"></span><button id="mediaCancel">Cancel</button></div>
+    </div>
+    <div id="mediaActions" class="row-end" hidden>
+      <button id="mediaReveal" hidden>Open folder</button>
+      <button id="mediaGo" class="primary">Import all</button>
+    </div>
+    <p class="muted small">Put the camera's SD card in the laptop (or connect a camera that shows up as a drive). Everything is copied with the card's folder structure. Files already imported are skipped, and nothing on the card is deleted.</p>
   </div>
 </div>
 

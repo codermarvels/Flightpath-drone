@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node tests/test_parsers.js && node tests/test_usb_download.js",
+    "test": "node tests/test_parsers.js && node tests/test_usb_download.js && node tests/test_media_import.js",
     "samples": "python3 tools/make_sample_logs.py samples && node tools/embed_sample.js",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win"

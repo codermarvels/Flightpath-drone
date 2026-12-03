@@ -1,7 +1,8 @@
 // Electron shell: wraps app/index.html as a desktop app and watches for a
 // drone SD card (USB storage), and downloads logs from a flight controller
 // plugged in by USB (MAVLink over serial).
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const media = require('./media-import');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -176,6 +177,42 @@ ipcMain.handle('usb-download', async (_e, entry) => {
 
 ipcMain.handle('usb-cancel', () => { if (link && link.cancel) link.cancel(); });
 ipcMain.handle('usb-disconnect', () => disconnectUsb());
+
+// ---- Photos & videos import from SD cards / cameras -----------------------
+const mediaCache = new Map(); // volume path -> scanned file list
+let mediaCancel = false;
+
+ipcMain.handle('media-scan', async () => {
+  const out = [];
+  for (const v of listVolumes()) {
+    const files = await media.scanVolume(v.path);
+    if (!files.length) continue;
+    mediaCache.set(v.path, files);
+    const sum = media.summarise(files);
+    const day = new Date(sum.last || Date.now()).toISOString().slice(0, 10);
+    out.push({ name: v.name, path: v.path, ...sum, defaultDest: path.join(app.getPath('documents'), 'Flight Media', day + '_' + v.name.replace(/[\\/:*?"<>|]/g, '_')) });
+  }
+  return out;
+});
+
+ipcMain.handle('media-choose-dest', async (_e, current) => {
+  const res = await dialog.showOpenDialog(win, { title: 'Choose where to save photos & videos', defaultPath: current,
+    properties: ['openDirectory', 'createDirectory'] });
+  return res.canceled ? null : res.filePaths[0];
+});
+
+ipcMain.handle('media-import', async (_e, volPath, dest) => {
+  const files = mediaCache.get(volPath) || await media.scanVolume(volPath);
+  mediaCancel = false;
+  let lastSent = 0;
+  return media.importFiles(files, dest, (p) => {
+    const now = Date.now();
+    if (now - lastSent > 150 || p.index === p.count) { lastSent = now; win && win.webContents.send('media-progress', p); }
+  }, () => mediaCancel);
+});
+
+ipcMain.handle('media-cancel', () => { mediaCancel = true; });
+ipcMain.handle('media-reveal', (_e, dir) => shell.openPath(dir));
 
 app.whenReady().then(() => {
   createWindow();
