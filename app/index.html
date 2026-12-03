@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Path Analyser</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm-7-6a3 3 0 0 1 2.83 2H10v2H7.83A3 3 0 1 1 5 3Zm14 0a3 3 0 1 1-2.83 4H14V5h2.17A3 3 0 0 1 19 3ZM5 15a3 3 0 1 1-2.83 4A3 3 0 0 1 5 15Zm14 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></svg>
+    <span>Flight Path Analyser</span>
+  </div>
+  <div class="actions">
+    <button id="btnOpen" class="primary">Open flight log…</button>
+    <input id="fileInput" type="file" accept=".bin,.BIN,.tlog,.TLOG" hidden>
+    <select id="colorBy" title="Colour path by" disabled>
+      <option value="alt">Colour: altitude</option>
+      <option value="speed">Colour: speed</option>
+      <option value="none">Colour: plain</option>
+    </select>
+    <div class="menu">
+      <button id="btnExport" disabled>Export ▾</button>
+      <div id="exportMenu" class="menu-list" hidden>
+        <button data-fmt="pdf">PDF report</button>
+        <button data-fmt="kml">KML (Google Earth)</button>
+        <button data-fmt="kmz">KMZ (Google Earth)</button>
+        <button data-fmt="gpx">GPX</button>
+        <button data-fmt="csv">CSV (every point)</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div id="sdBanner" class="banner" hidden></div>
+
+<main class="layout">
+  <section class="map-wrap">
+    <div id="map"></div>
+    <div id="legend" class="legend" hidden></div>
+    <div id="welcome" class="welcome">
+      <div class="welcome-card">
+        <h1>Load a flight</h1>
+        <p>Plug in the drone's SD card and open a log, or drag a file anywhere onto this window.</p>
+        <p class="muted">ArduPilot SD card logs are in <code>APM/LOGS/*.BIN</code>.<br>Ground station telemetry logs (<code>.tlog</code>) also work.</p>
+        <div class="row">
+          <button id="btnOpen2" class="primary">Open flight log…</button>
+          <button id="btnSample">Try sample flight</button>
+        </div>
+        <div id="loadStatus" class="status"></div>
+      </div>
+    </div>
+    <div id="dropHint" class="drop-hint" hidden>Drop the log file to load it</div>
+  </section>
+
+  <aside class="side">
+    <section class="card" id="summaryCard">
+      <h2>Flight summary</h2>
+      <div id="summary" class="kv muted">No flight loaded.</div>
+    </section>
+    <section class="card" id="pointCard">
+      <h2>Point details <span class="hint">hover or click the path</span></h2>
+      <div id="point" class="kv muted">—</div>
+    </section>
+  </aside>
+</main>
+
+<section class="playback" id="playback">
+  <button id="btnPlay" class="icon" title="Play / pause (space)" disabled>▶</button>
+  <select id="playSpeed" title="Playback speed" disabled>
+    <option value="1">1×</option><option value="2">2×</option><option value="5">5×</option>
+    <option value="10" selected>10×</option><option value="20">20×</option><option value="50">50×</option>
+  </select>
+  <input id="slider" type="range" min="0" max="0" value="0" disabled>
+  <span id="playTime" class="mono">--:--</span>
+</section>
+
+<footer class="footer">Designed by Marvels87</footer>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/jspdf/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/parsers.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/exporters.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

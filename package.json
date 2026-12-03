@@ -1,0 +1,27 @@
+{
+  "name": "flightpath-drone",
+  "productName": "Flight Path Analyser",
+  "version": "0.1.0",
+  "description": "View ArduPilot drone flight logs on a satellite map with lat/long and 10-figure MGRS grid references.",
+  "main": "electron/main.js",
+  "author": "Marvels87",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/test_parsers.js",
+    "samples": "python3 tools/make_sample_logs.py samples && node tools/embed_sample.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.marvels87.flightpath",
+    "files": ["app/**/*", "electron/**/*"],
+    "mac": { "category": "public.app-category.utilities", "target": ["dmg"] },
+    "win": { "target": ["nsis"] }
+  }
+}
