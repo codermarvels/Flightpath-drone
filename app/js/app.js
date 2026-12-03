@@ -335,4 +335,94 @@
       $('btnPickCard').onclick = openPicker;
     });
   }
+  // ---------------------------------------------------------------- desktop: USB download (MAVLink)
+  var U = window.fpDesktop && window.fpDesktop.usb;
+  if (U) U.available().then(function (ok) { if (ok) initUsb(); });
+
+  function initUsb() {
+    var busy = false;
+    $('btnUsb').hidden = false;
+    function cleanErr(e) { return String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+    function status(msg, cls) { var s = $('usbStatus'); s.textContent = msg; s.className = 'usb-status' + (cls ? ' ' + cls : ''); }
+    function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    function fmtEta(s) { s = Math.round(s); return s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s'; }
+
+    function openModal() {
+      $('usbModal').hidden = false; $('usbList').hidden = true; $('usbProgress').hidden = true;
+      status('Looking for the drone on USB…');
+      U.connect().then(function (info) {
+        status('Connected: ' + info.type + ' on ' + info.port + '. Reading the list of flights…', 'ok');
+        return U.list().then(function (logs) { showList(info, logs); });
+      }).catch(function (e) {
+        status(cleanErr(e), 'error');
+        var retry = document.createElement('button'); retry.textContent = 'Try again'; retry.style.marginLeft = '8px';
+        retry.onclick = openModal; $('usbStatus').appendChild(retry);
+      });
+    }
+
+    function showList(info, logs) {
+      if (!logs.length) { status('Connected to ' + info.type + ', but there are no logs on the drone.', 'ok'); return; }
+      status('Connected: ' + info.type + ' on ' + info.port + ' · ' + logs.length + ' log' + (logs.length > 1 ? 's' : ''), 'ok');
+      var rows = logs.map(function (l) {
+        var when = l.timeUtc ? new Date(l.timeUtc * 1000).toLocaleString() : '<span class="muted">no GPS time</span>';
+        return '<tr><td>#' + l.id + '</td><td>' + when + '</td><td>' + fmtSize(l.size) + '</td>' +
+          '<td><button data-id="' + l.id + '"' + (l === logs[0] ? ' class="primary"' : '') + '>Download</button></td></tr>';
+      }).join('');
+      $('usbList').innerHTML = '<table><thead><tr><th>Log</th><th>Date</th><th>Size</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+      $('usbList').hidden = false;
+      Array.prototype.forEach.call($('usbList').querySelectorAll('button[data-id]'), function (b) {
+        b.onclick = function () {
+          var id = +b.getAttribute('data-id');
+          download(logs.filter(function (l) { return l.id === id; })[0]);
+        };
+      });
+    }
+
+    function download(entry) {
+      if (busy) return;
+      busy = true;
+      $('usbList').hidden = true; $('usbProgress').hidden = false; $('usbBar').style.width = '0';
+      $('usbPText').textContent = 'Starting download of log #' + entry.id + ' (' + fmtSize(entry.size) + ')…';
+      U.download(entry).then(function (res) {
+        busy = false;
+        closeModal();
+        loadBuffer(res.data, res.name);
+        if (res.savedPath) {
+          var b = $('sdBanner');
+          b.innerHTML = 'Log #' + entry.id + ' downloaded and saved to <code>' + res.savedPath.replace(/</g, '&lt;') + '</code>';
+          b.hidden = false; setTimeout(function () { b.hidden = true; }, 12000);
+        }
+      }).catch(function (e) {
+        busy = false;
+        $('usbProgress').hidden = true; $('usbList').hidden = false;
+        status(cleanErr(e), 'error');
+      });
+    }
+
+    function closeModal() {
+      if (busy) U.cancel();
+      $('usbModal').hidden = true;
+      U.disconnect(); // free the port for QGroundControl etc.
+    }
+
+    U.onProgress(function (p) {
+      var pct = p.size ? p.bytes / p.size * 100 : 0;
+      $('usbBar').style.width = pct.toFixed(1) + '%';
+      $('usbPText').textContent = fmtSize(p.bytes) + ' of ' + fmtSize(p.size) + ' · ' + (p.rate / 1024).toFixed(0) + ' KB/s · ' +
+        (p.rate > 0 ? fmtEta((p.size - p.bytes) / p.rate) + ' left' : '');
+    });
+    U.onLost(function () { if (!$('usbModal').hidden) status('The drone was disconnected.', 'error'); });
+    U.onPorts(function (ports) {
+      var b = $('sdBanner');
+      if (ports.length && $('usbModal').hidden && !flight) {
+        b.innerHTML = 'Flight controller detected on USB. <button id="btnUsbBanner" class="primary">Download logs</button>';
+        b.hidden = false; $('btnUsbBanner').onclick = openModal;
+      } else if (!ports.length && $('btnUsbBanner')) b.hidden = true;
+    });
+
+    $('btnUsb').onclick = openModal;
+    $('usbClose').onclick = closeModal;
+    $('usbCancel').onclick = function () { U.cancel(); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('usbModal').hidden) closeModal(); });
+  }
 })();

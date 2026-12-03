@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node tests/test_parsers.js",
+    "test": "node tests/test_parsers.js && node tests/test_usb_download.js",
     "samples": "python3 tools/make_sample_logs.py samples && node tools/embed_sample.js",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win"
@@ -20,8 +20,23 @@
   },
   "build": {
     "appId": "com.marvels87.flightpath",
-    "files": ["app/**/*", "electron/**/*"],
-    "mac": { "category": "public.app-category.utilities", "target": ["dmg"] },
-    "win": { "target": ["nsis"] }
+    "files": [
+      "app/**/*",
+      "electron/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        "dmg"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
+  },
+  "dependencies": {
+    "serialport": "^12.0.0"
   }
 }

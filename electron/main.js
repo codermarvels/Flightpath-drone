@@ -1,9 +1,15 @@
 // Electron shell: wraps app/index.html as a desktop app and watches for a
-// drone SD card / flight controller mounted as USB storage.
+// drone SD card (USB storage), and downloads logs from a flight controller
+// plugged in by USB (MAVLink over serial).
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+
+// USB (serial MAVLink) log download. Loaded defensively so the rest of the app
+// still works if the native serialport module is unavailable.
+let usb = null;
+try { usb = require('./mavlink-logs'); } catch (e) { console.warn('USB download unavailable:', e.message); }
 
 let win;
 
@@ -14,7 +20,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
-  win.webContents.on('did-finish-load', () => scanCards(true));
+  win.webContents.on('did-finish-load', () => { scanCards(true); scanUsb(true); });
 }
 
 // ---- SD card / USB storage detection -------------------------------------
@@ -113,9 +119,68 @@ ipcMain.handle('save-file', async (_e, name, data) => {
   return true;
 });
 
+// ---- USB flight controller (MAVLink over serial) --------------------------
+let link = null, linkInfo = null;
+let lastUsbKey = '';
+
+async function scanUsb(force) {
+  if (!usb || !win || link) return;
+  let ports = [];
+  try { ports = (await usb.listCandidatePorts()).filter((p) => p.likely); } catch { /* ignore */ }
+  const key = ports.map((p) => p.path).join(',');
+  if (force || key !== lastUsbKey) { lastUsbKey = key; win.webContents.send('usb-ports', ports); }
+}
+
+async function disconnectUsb() {
+  if (link) { const l = link; link = null; linkInfo = null; try { await l.close(); } catch { /* ignore */ } }
+}
+
+const AUTOPILOT_TYPES = { 1: 'Plane', 2: 'Multicopter (quad)', 3: 'Coaxial', 4: 'Helicopter', 10: 'Rover', 12: 'Sub',
+  13: 'Multicopter (hexa)', 14: 'Multicopter (octo)', 15: 'Multicopter (tri)', 20: 'VTOL (quad)', 21: 'VTOL (tilt)' };
+
+ipcMain.handle('usb-available', () => !!usb);
+
+ipcMain.handle('usb-connect', async () => {
+  if (!usb) throw new Error('USB support is not installed. Run "npm install" again.');
+  await disconnectUsb();
+  const ports = await usb.listCandidatePorts();
+  const extra = process.env.FP_SERIAL_PORT ? [process.env.FP_SERIAL_PORT] : [];
+  const { link: l, vehicle } = await usb.connectAny(ports, extra);
+  link = l; linkInfo = { port: l.path, sysid: vehicle.sys, type: AUTOPILOT_TYPES[vehicle.type] || ('MAV type ' + vehicle.type) };
+  l.on('close', () => { if (link === l) { link = null; linkInfo = null; win && win.webContents.send('usb-lost'); } });
+  return linkInfo;
+});
+
+ipcMain.handle('usb-list', async () => {
+  if (!link) throw new Error('Not connected to the drone.');
+  return link.listLogs();
+});
+
+function logsFolder() {
+  const dir = path.join(app.getPath('documents'), 'Flight Logs');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+ipcMain.handle('usb-download', async (_e, entry) => {
+  if (!link) throw new Error('Not connected to the drone.');
+  const data = await link.download(entry, (p) => win && win.webContents.send('usb-progress', p));
+  // keep a copy so the flight doesn't need downloading again
+  const d = entry.timeUtc ? new Date(entry.timeUtc * 1000) : new Date();
+  const stamp = d.toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
+  const name = `${stamp}_log${entry.id}.bin`;
+  let savedPath = null;
+  try { savedPath = path.join(logsFolder(), name); fs.writeFileSync(savedPath, data); } catch (e) { savedPath = null; }
+  return { name, savedPath, data: data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
+});
+
+ipcMain.handle('usb-cancel', () => { if (link && link.cancel) link.cancel(); });
+ipcMain.handle('usb-disconnect', () => disconnectUsb());
+
 app.whenReady().then(() => {
   createWindow();
   setInterval(() => scanCards(false), 3000);
+  setInterval(() => scanUsb(false), 3000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { disconnectUsb(); if (process.platform !== 'darwin') app.quit(); });

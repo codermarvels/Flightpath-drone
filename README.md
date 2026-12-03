@@ -11,6 +11,11 @@ Designed by Marvels87.
 - **Load a flight**: one click, drag-and-drop, or (desktop app) automatic
   SD card detection. The app watches for a card with `APM/LOGS/*.BIN` and
   offers to load the newest log.
+- **Download from the drone by USB** (desktop app): plug the flight
+  controller into the laptop, click **Download from drone…**, pick a flight.
+  It uses the standard MAVLink log-download protocol (the same as Mission
+  Planner / QGroundControl). A copy of each download is saved to
+  `Documents/Flight Logs` so it doesn't need downloading again.
 - **Formats**: ArduPilot DataFlash logs (`.bin`, from the SD card) and
   MAVLink telemetry logs (`.tlog`, from Mission Planner / QGroundControl).
 - **Map**: Esri World Imagery satellite map (free, no API key), with optional
@@ -32,7 +37,8 @@ Designed by Marvels87.
 **Quickest (any browser):** open `app/index.html` in Chrome, Edge or Safari.
 No install is needed. Click **Try sample flight** to see a demo.
 
-**Desktop app (adds SD card auto-detection and native save dialogs):**
+**Desktop app (adds USB download from the drone, SD card auto-detection and
+native save dialogs):**
 
 ```bash
 npm install
@@ -55,9 +61,12 @@ npm run dist:win   # → dist/*.exe
 | `app/js/flight.js` | Builds the track and summary; GPS time → UTC; flight-mode names |
 | `app/js/geo.js` | Lat/long → UTM → MGRS (10-figure), DMS, distances |
 | `app/js/exporters.js` | CSV, GPX, KML, KMZ, PDF |
-| `electron/` | Desktop shell and SD card watcher |
+| `electron/main.js` | Desktop shell, SD card watcher, USB download wiring |
+| `electron/mavlink-logs.js` | MAVLink log download over USB serial (with gap recovery) |
 | `tools/make_sample_logs.py` | Generates a synthetic ArduCopter flight (`.bin` + `.tlog`) |
 | `tests/test_parsers.js` | Cross-checks the parsers against `pymavlink` |
+| `tests/mock_vehicle.py` | Simulated ArduPilot flight controller on a virtual serial port (pymavlink) |
+| `tests/test_usb_download.js` | USB download test against the simulated flight controller |
 | `tests/mgrs_ref.py` | Reference MGRS values from the Python `mgrs` library |
 
 ## Tests
@@ -76,5 +85,10 @@ npm test
   worldwide.
 - Altitude "above home" comes from the EKF (`POS.RelHomeAlt`), falling back
   to barometer altitude, then GPS altitude minus home altitude.
+- USB download has been tested against a simulated flight controller
+  (pymavlink), including 20% packet loss, but not yet on a real drone.
+  Real-world speed depends on the flight controller; large logs (tens of MB)
+  can take several minutes over USB, same as in Mission Planner. Taking the
+  SD card out is faster for big logs.
 - The sample flight is synthetic. It has not been recorded on a real drone.
 - Map tiles need an internet connection. Offline tile caching is planned.

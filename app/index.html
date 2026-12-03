@@ -14,6 +14,7 @@
     <span>Flight Path Analyser</span>
   </div>
   <div class="actions">
+    <button id="btnUsb" hidden title="Download logs from a drone plugged in by USB">Download from drone…</button>
     <button id="btnOpen" class="primary">Open flight log…</button>
     <input id="fileInput" type="file" accept=".bin,.BIN,.tlog,.TLOG" hidden>
     <select id="colorBy" title="Colour path by" disabled>
@@ -76,6 +77,22 @@
   <input id="slider" type="range" min="0" max="0" value="0" disabled>
   <span id="playTime" class="mono">--:--</span>
 </section>
+
+<div id="usbModal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="usbTitle">
+    <div class="modal-head">
+      <h2 id="usbTitle">Download from drone (USB)</h2>
+      <button id="usbClose" class="icon" title="Close">✕</button>
+    </div>
+    <div id="usbStatus" class="usb-status">Connecting…</div>
+    <div id="usbList" class="usb-list" hidden></div>
+    <div id="usbProgress" class="usb-progress" hidden>
+      <div class="pbar"><div id="usbBar"></div></div>
+      <div class="prow"><span id="usbPText"></span><button id="usbCancel">Cancel</button></div>
+    </div>
+    <p class="muted small">Connect the drone's flight controller with a USB cable and power it on. Logs can't be downloaded while the drone is armed. Close QGroundControl / Mission Planner first, as only one program can use the USB port.</p>
+  </div>
+</div>
 
 <footer class="footer">Designed by Marvels87</footer>
 
