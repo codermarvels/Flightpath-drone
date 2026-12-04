@@ -255,7 +255,8 @@ async function listCandidatePorts() {
     .map((p) => ({
       path: process.platform === 'darwin' ? p.path.replace('/dev/tty.', '/dev/cu.') : p.path,
       vendorId: (p.vendorId || '').toLowerCase(), productId: (p.productId || '').toLowerCase(),
-      manufacturer: p.manufacturer || '', likely: KNOWN_VIDS.has((p.vendorId || '').toLowerCase()),
+      manufacturer: p.manufacturer || '',
+      likely: KNOWN_VIDS.has((p.vendorId || '').toLowerCase()) || /usbmodem|usbserial|ttyACM|ttyUSB|SLAB|wchusb/i.test(p.path),
     }))
     .sort((a, b) => b.likely - a.likely);
 }
