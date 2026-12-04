@@ -15,6 +15,9 @@ from pymavlink.dialects.v20 import ardupilotmega as mavlink2
 log_path = sys.argv[1]
 drop = float(sys.argv[sys.argv.index('--drop') + 1]) if '--drop' in sys.argv else 0.0
 random.seed(1)
+PARAMS = {'LOG_BACKEND_TYPE': 4.0, 'LOG_BITMASK': 176126.0, 'LOG_DISARMED': 0.0, 'LOG_FILE_DSRMROT': 0.0}
+if '--backend' in sys.argv:
+    PARAMS['LOG_BACKEND_TYPE'] = float(sys.argv[sys.argv.index('--backend') + 1])
 
 LOGS = {
     3: open(log_path, 'rb').read(),
@@ -22,6 +25,8 @@ LOGS = {
     1: bytes(random.getrandbits(8) for _ in range(1234)),
 }
 TIMES = {3: 1733306382, 2: 1733220000, 1: 0}
+if '--nologs' in sys.argv:
+    LOGS = {}
 
 master, slave = pty.openpty()
 tty.setraw(slave)
@@ -84,6 +89,9 @@ while True:
     for m in parser.parse_buffer(buf) or []:
         t = m.get_type()
         if t == 'LOG_REQUEST_LIST':
+            if not LOGS:
+                send(mavlink2.MAVLink_log_entry_message(0, 0, 0, 0, 0))
+                continue
             ids = sorted(LOGS)
             for i in ids:
                 send(mavlink2.MAVLink_log_entry_message(i, len(ids), max(ids), TIMES[i], len(LOGS[i])))
@@ -94,5 +102,15 @@ while True:
             end = len(data) if m.count == 0xFFFFFFFF else min(len(data), m.ofs + m.count)
             cur_id[0] = m.id
             stream.update(id=m.id, ofs=m.ofs, end=end)
+        elif t == 'PARAM_REQUEST_READ':
+            name = m.param_id if isinstance(m.param_id, str) else m.param_id.decode()
+            if name in PARAMS:
+                send(mavlink2.MAVLink_param_value_message(name.encode(), PARAMS[name], 9, len(PARAMS), list(PARAMS).index(name)))
+        elif t == 'COMMAND_LONG' and m.command == 512 and int(m.param1) == 1:
+            LOGBIT = 0x01000000
+            healthy = LOGBIT if int(PARAMS['LOG_BACKEND_TYPE']) & 4 else 0
+            send(mavlink2.MAVLink_sys_status_message(onboard_control_sensors_present=LOGBIT, onboard_control_sensors_enabled=LOGBIT,
+                 onboard_control_sensors_health=healthy, load=100, voltage_battery=16000, current_battery=0, drop_rate_comm=0,
+                 errors_comm=0, errors_count1=0, errors_count2=0, errors_count3=0, errors_count4=0, battery_remaining=90))
         elif t == 'LOG_REQUEST_END':
             stream['id'] = None

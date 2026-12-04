@@ -7,6 +7,11 @@ const { EventEmitter } = require('events');
 
 const MSG = {
   HEARTBEAT: { id: 0, len: 9, crc: 50 },
+  SYS_STATUS: { id: 1, len: 43, crc: 124 },
+  PARAM_REQUEST_READ: { id: 20, len: 20, crc: 214 },
+  PARAM_VALUE: { id: 22, len: 25, crc: 220 },
+  COMMAND_LONG: { id: 76, len: 33, crc: 152 },
+  STATUSTEXT: { id: 253, len: 54, crc: 83 },
   LOG_REQUEST_LIST: { id: 117, len: 6, crc: 128 },
   LOG_ENTRY: { id: 118, len: 14, crc: 56 },
   LOG_REQUEST_DATA: { id: 119, len: 12, crc: 116 },
@@ -140,6 +145,37 @@ class LogLink extends EventEmitter {
     }
     if (this.target && sys !== this.target.sys) return;
     this.emit(name, p);
+  }
+
+  // Reads one parameter by name. Resolves to a number, or null if no reply.
+  getParam(name, timeoutMs = 2500) {
+    return new Promise((resolve) => {
+      let tries = 0, timer;
+      const onVal = (p) => {
+        const id = p.subarray(8, 24).toString('latin1').replace(/\0.*$/, '');
+        if (id !== name) return;
+        clearTimeout(timer); this.removeListener('PARAM_VALUE', onVal);
+        resolve(p.readFloatLE(0));
+      };
+      const ask = () => {
+        if (tries++ >= 3) { this.removeListener('PARAM_VALUE', onVal); return resolve(null); }
+        const p = Buffer.alloc(20);
+        p.writeInt16LE(-1, 0); p[2] = this.target.sys; p[3] = this.target.comp;
+        p.write(name, 4, 16, 'latin1');
+        this._send(MSG.PARAM_REQUEST_READ, p);
+        timer = setTimeout(ask, timeoutMs / 3);
+      };
+      this.on('PARAM_VALUE', onVal);
+      ask();
+    });
+  }
+
+  // Asks the vehicle to send one message now (MAV_CMD_REQUEST_MESSAGE).
+  requestMessage(msgId) {
+    const p = Buffer.alloc(33);
+    p.writeFloatLE(msgId, 0);
+    p.writeUInt16LE(512, 28); p[30] = this.target.sys; p[31] = this.target.comp;
+    this._send(MSG.COMMAND_LONG, p);
   }
 
   listLogs(timeoutMs = 5000) {
