@@ -14,6 +14,23 @@
   var labels = L.tileLayer(ESRI_LBL, { maxZoom: 20, maxNativeZoom: 19, opacity: 0.9 }).addTo(map);
   var street = L.tileLayer(OSM, { maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
   L.control.layers({ 'Satellite': sat, 'Street map': street }, { 'Place labels': labels }, { position: 'topright' }).addTo(map);
+
+  // Tell the user when map imagery can't be fetched (offline / blocked), instead of a blank map.
+  var tileOk = 0, tileErr = 0;
+  function mapWarn(show) {
+    var el = $('mapWarn');
+    if (!show) { el.hidden = true; return; }
+    el.innerHTML = '<strong>Map imagery isn’t loading.</strong> ' +
+      (navigator.onLine === false ? 'This laptop is offline.' : 'Check the laptop’s internet connection, VPN or firewall.') +
+      ' The flight path, grid references and exports still work.';
+    el.hidden = false;
+  }
+  [sat, street, labels].forEach(function (l) {
+    l.on('tileload', function () { tileOk++; mapWarn(false); });
+    l.on('tileerror', function () { tileErr++; if (tileErr >= 4 && tileOk === 0) mapWarn(true); });
+  });
+  window.addEventListener('online', function () { tileErr = 0; sat.redraw(); labels.redraw(); });
+  window.addEventListener('offline', function () { mapWarn(true); });
   L.control.scale({ imperial: false }).addTo(map);
 
   var pathLayer = L.layerGroup().addTo(map);

@@ -214,6 +214,10 @@ ipcMain.handle('media-import', async (_e, volPath, dest) => {
 ipcMain.handle('media-cancel', () => { mediaCancel = true; });
 ipcMain.handle('media-reveal', (_e, dir) => shell.openPath(dir));
 
+// Identify the app to map tile servers (some refuse requests from unknown clients).
+// (Electron already adds the product name/version; drop the Electron token.)
+app.userAgentFallback = app.userAgentFallback.replace(/ Electron\/\S+/, '');
+
 app.whenReady().then(() => {
   createWindow();
   setInterval(() => scanCards(false), 3000);
